@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Obsidian Architect | RAG OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0f0f0f; --surface: #171717; --surface-2: #1e1e1e; --surface-3: #252525;
+    --border: #2a2a2a; --border-hi: #3a3a3a; --amber: #ffb786; --amber-dim: rgba(255,183,134,0.12);
+    --blue: #98cbff; --green: #4ade80; --red: #f87171; --text: #e8e6e3; --text-2: #a09d99; --text-3: #5a5755;
+    --mono: 'DM Mono', monospace; --sans: 'Syne', sans-serif; --radius: 6px; --radius-lg: 10px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.6;height:100vh;overflow:hidden}
+  .layout{display:grid;grid-template-columns:220px 1fr;grid-template-rows:52px 1fr;height:100vh}
+  .topbar{grid-column:1/-1;background:rgba(23,23,23,.94);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px}
+  .brand{font-family:var(--sans);font-size:16px;font-weight:800;color:var(--amber);letter-spacing:-.5px}
+  .brand sub{font-size:9px;font-weight:400;color:var(--text-3);letter-spacing:2px;text-transform:uppercase;vertical-align:super;margin-left:6px;font-family:var(--mono)}
+  .topbar-meta{margin-left:auto;display:flex;align-items:center;gap:16px}
+  .chip{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;font-size:10px;color:var(--text-2);cursor:pointer}
+  .chip .dot{width:6px;height:6px;border-radius:50%}
+  .chip .dot.green{background:var(--green)} .chip .dot.red{background:var(--red)} .chip .dot.amber{background:var(--amber)} .chip .dot.blue{background:var(--blue)}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 0}
+  .nav-section{padding:0 12px}
+  .nav-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text-3);padding:6px 8px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius);cursor:pointer;color:var(--text-3);font-size:12px;font-family:var(--sans);font-weight:500;border:1px solid transparent}
+  .nav-item:hover{background:var(--surface-2);color:var(--text)}
+  .nav-item.active{background:var(--amber-dim);color:var(--amber);border-color:rgba(255,183,134,.15)}
+  .sidebar-footer{margin-top:auto;padding:12px}
+  .new-btn{width:100%;padding:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);border-radius:var(--radius);font-family:var(--sans);cursor:pointer}
+  .main{overflow:hidden;display:flex;flex-direction:column}
+  .page{display:none;flex:1;overflow:hidden;flex-direction:column}
+  .page.active{display:flex}
+  .chat-header{padding:16px 24px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;gap:12px}
+  .chat-header h2{font-family:var(--sans);font-size:15px;font-weight:700}
+  .chat-header p{font-size:10px;color:var(--text-3)}
+  .chat-feed{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+  .msg-row{display:flex;gap:12px;max-width:780px}
+  .msg-row.user{flex-direction:row-reverse;margin-left:auto}
+  .msg-avatar{width:30px;height:30px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;border:1px solid var(--border)}
+  .msg-avatar.ai{background:var(--amber-dim);color:var(--amber)} .msg-avatar.user{background:var(--surface-3);color:var(--text-2)}
+  .msg-body{display:flex;flex-direction:column;gap:6px}
+  .msg-meta{font-size:9px;color:var(--text-3);letter-spacing:.5px}
+  .msg-row.user .msg-meta{text-align:right}
+  .msg-bubble{padding:12px 16px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--surface-2)}
+  .msg-row.user .msg-bubble{background:var(--surface-3)}
+  .msg-bubble code{font-family:var(--mono);background:rgba(255,183,134,.12);color:var(--amber);padding:1px 5px;border-radius:3px}
+  .sources-strip{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .source-tag{font-size:10px;padding:3px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text-2)}
+  .chat-input-area{padding:16px 24px;border-top:1px solid var(--border);background:var(--surface)}
+  .input-wrapper{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+  .input-row{display:flex;align-items:flex-end;padding:10px 14px;gap:10px}
+  .chat-textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.6;resize:none;height:36px;max-height:120px;padding:2px 0}
+  .send-btn{width:32px;height:32px;border-radius:var(--radius);background:var(--amber);border:none;color:#1a0a00;cursor:pointer}
+  .send-btn:disabled{opacity:.5;cursor:not-allowed}
+  .input-footer{padding:6px 14px;border-top:1px solid var(--border);display:flex;gap:16px;align-items:center}
+  .model-selector{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-3);cursor:pointer;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--surface)}
+  .model-badge{color:var(--amber);font-weight:500}
+  .input-hint{margin-left:auto;font-size:10px;color:var(--text-3)}
+  .docs-layout{flex:1;overflow:hidden;display:grid;grid-template-columns:320px 1fr}
+  .docs-sidebar{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  .panel-hdr{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .panel-hdr h3{font-family:var(--sans);font-size:13px;font-weight:700}
+  .sm-btn{padding:4px 10px;border-radius:4px;font-size:10px;font-family:var(--mono);border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);cursor:pointer}
+  .sm-btn.primary{background:var(--amber-dim);border-color:rgba(255,183,134,.25);color:var(--amber)}
+  .drop-zone{margin:16px;border:2px dashed var(--border-hi);border-radius:var(--radius-lg);padding:20px;text-align:center;cursor:pointer;position:relative}
+  .drop-zone.dragover{border-color:var(--amber)}
+  .drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .drop-zone p{font-size:11px;color:var(--text-2)}
+  .drop-zone strong{color:var(--amber)}
+  .doc-list{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+  .doc-item{padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer}
+  .doc-item.selected{border-color:rgba(255,183,134,.3);background:var(--amber-dim)}
+  .doc-item-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .doc-icon{font-size:11px;flex-shrink:0;min-width:32px;padding:2px 4px;border-radius:4px;background:var(--surface)}
+  .doc-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--sans)}
+  .status-pill{font-size:9px;padding:2px 6px;border-radius:999px;text-transform:uppercase;background:rgba(74,222,128,.1);color:var(--green);border:1px solid rgba(74,222,128,.2)}
+  .doc-stats{display:flex;gap:10px}
+  .doc-stat{font-size:10px;color:var(--text-3)}
+  .doc-stat span{color:var(--text-2)}
+  .doc-detail{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .detail-hdr{padding:20px 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+  .detail-hdr h2{font-family:var(--sans);font-size:16px;font-weight:700}
+  .detail-meta{display:flex;gap:12px;font-size:10px;color:var(--text-3)}
+  .detail-body{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:24px}
+  .detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .stat-card{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px}
+  .stat-card-label{font-size:10px;color:var(--text-3);letter-spacing:.5px;margin-bottom:6px}
+  .stat-card-value{font-family:var(--sans);font-size:22px;font-weight:700}
+  .stat-card-value.amber{color:var(--amber)} .stat-card-value.blue{color:var(--blue)} .stat-card-value.green{color:var(--green)}
+  .section-title{font-family:var(--sans);font-size:12px;font-weight:700;margin-bottom:10px}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:1000}
+  .modal-overlay.hidden{display:none}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:500px;max-width:90%}
+  .modal h3{font-family:var(--sans);font-size:16px;font-weight:700;color:var(--amber);margin-bottom:16px}
+  .modal label{display:block;font-size:11px;color:var(--text-3);margin-bottom:6px}
+  .modal input,.modal select{width:100%;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:13px;margin-bottom:16px}
+  .modal-buttons{display:flex;gap:8px;justify-content:flex-end}
+  .modal-btn{padding:8px 16px;border-radius:var(--radius);font-size:11px;font-family:var(--sans);font-weight:600;cursor:pointer}
+  .modal-btn.cancel{background:var(--surface-2);border:1px solid var(--border);color:var(--text-2)}
+  .modal-btn.save{background:var(--amber);border:none;color:#1a0a00}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="layout">
+  <header class="topbar">
+    <div class="brand">Obsidian Architect <sub>RAG OS</sub></div>
+    <div class="topbar-meta">
+      <div class="chip" id="statusChip"><div class="dot amber"></div> Connecting...</div>
+      <div class="chip" id="configChip"><div class="dot blue"></div> Config</div>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <div class="nav-section">
+      <div class="nav-label">Workspace</div>
+      <div class="nav-item active" onclick="switchPage('chat', this)">Neural Chat</div>
+      <div class="nav-item" onclick="switchPage('docs', this)">Documents</div>
+    </div>
+    <div class="sidebar-footer">
+      <button class="new-btn" onclick="clearChat()">+ New Session</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <div class="page active" id="page-chat">
+      <div class="chat-header">
+        <div style="width:36px;height:36px;background:var(--amber-dim);border:1px solid rgba(255,183,134,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;">AI</div>
+        <div>
+          <h2>RAG Intelligence</h2>
+          <p>Model: <span id="modelNameDisplay">gemma4:31b-cloud</span></p>
+        </div>
+      </div>
+      <div class="chat-feed" id="chatFeed">
+        <div class="msg-row">
+          <div class="msg-avatar ai">AI</div>
+          <div class="msg-body">
+            <div class="msg-meta">NEURAL ENGINE · NOW</div>
+            <div class="msg-bubble">System ready. Upload documents in the Documents page, then ask questions about them.</div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <div class="input-wrapper">
+          <div class="input-row">
+            <textarea class="chat-textarea" id="chatInput" placeholder="Ask your intelligence system anything..." rows="1" onkeydown="handleChatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()">Go</button>
+          </div>
+          <div class="input-footer">
+            <div class="model-selector" onclick="showConfigModal()">
+              <span>Model:</span>
+              <span class="model-badge" id="modelBadge">gemma4:31b-cloud</span>
+            </div>
+            <div class="input-hint">Enter to send</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-docs">
+      <div class="docs-layout">
+        <div class="docs-sidebar">
+          <div class="panel-hdr">
+            <h3>Documents</h3>
+            <button class="sm-btn primary" onclick="fetchDocuments()">Refresh</button>
+          </div>
+          <div class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" multiple accept=".pdf,.txt,.md,.json,.csv"/>
+            <p><strong>Drop files</strong> or click to browse<br/>PDF · TXT · MD · JSON · CSV</p>
+          </div>
+          <div class="doc-list" id="docList"></div>
+        </div>
+        <div class="doc-detail" id="docDetail"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay hidden" id="configModal">
+  <div class="modal">
+    <h3>Configuration</h3>
+    <label>Backend URL</label>
+    <input type="text" id="apiUrlInput" placeholder="http://localhost:3000"/>
+    <label>API Key (optional)</label>
+    <input type="password" id="apiKeyInput" placeholder="Leave blank if no auth"/>
+    <label>Model</label>
+    <select id="modelSelect">
+      <option value="gemma4:31b-cloud">gemma4:31b-cloud</option>
+    </select>
+    <label>Retrieval Mode</label>
+    <select id="retrievalModeSelect">
+      <option value="hybrid">Hybrid (Vector + Keyword)</option>
+      <option value="vector">Vector Only</option>
+      <option value="keyword">Keyword Only</option>
+    </select>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:16px;cursor:pointer">
+      <input type="checkbox" id="debugModeCheckbox" style="width:auto;margin:0"/> Debug Mode
+    </label>
+    <div class="modal-buttons">
+      <button class="modal-btn cancel" onclick="closeConfigModal()">Cancel</button>
+      <button class="modal-btn cancel" onclick="CONFIG.clearConfig(); location.reload();">Reset to Defaults</button>
+      <button class="modal-btn save" onclick="saveConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ CONFIG HELPERS ============
+function getBackendUrl(endpoint) {
+  const config = CONFIG.loadConfig();
+  return `${config.backendUrl}${endpoint}`;
+}
+
+function getAuthHeaders() {
+  const config = CONFIG.loadConfig();
+  const headers = { 'Content-Type': 'application/json' };
+  if (config.apiKey) {
+    headers['Authorization'] = `Bearer ${config.apiKey}`;
+  }
+  return headers;
+}
+
+// ============ XSS PREVENTION ============
+function escapeHtml(text) {
+  if (!text) return '';
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+  return String(text).replace(/[&<>"']/g, m => map[m]);
+}
+
+function sanitizeQuery(query) {
+  if (!query) return '';
+  let sanitized = String(query).trim();
+  if (sanitized.length > 5000) throw new Error('Query too long (max 5000 characters)');
+  return sanitized;
+}
+
+function displayResponseText(text) {
+  return escapeHtml(text);
+}
+
+let isStreaming = false;
+let documentsCache = [];
+
+const chatFeed = document.getElementById('chatFeed');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+const statusChip = document.getElementById('statusChip');
+const configChip = document.getElementById('configChip');
+const configModal = document.getElementById('configModal');
+const apiUrlInput = document.getElementById('apiUrlInput');
+const modelSelect = document.getElementById('modelSelect');
+const modelBadge = document.getElementById('modelBadge');
+const modelNameDisplay = document.getElementById('modelNameDisplay');
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+configChip.addEventListener('click', showConfigModal);
+dropZone.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', (event) => {
+  event.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFiles(event.dataTransfer.files);
+});
+fileInput.addEventListener('change', (event) => handleFiles(event.target.files));
+
+function showConfigModal() {
+  const config = CONFIG.loadConfig();
+  apiUrlInput.value = config.backendUrl;
+  apiKeyInput.value = config.apiKey;
+  modelSelect.value = config.model;
+  retrievalModeSelect.value = config.retrievalMode;
+  debugModeCheckbox.checked = config.debugMode;
+  configModal.classList.remove('hidden');
+}
+
+function closeConfigModal() {
+  configModal.classList.add('hidden');
+}
+
+function saveConfig() {
+  const url = apiUrlInput.value.trim().replace(/\/+$/, '');
+  if (url && !CONFIG.validateBackendUrl(url)) {
+    alert('Invalid backend URL');
+    return;
+  }
+  CONFIG.saveConfig({
+    backendUrl: url || CONFIG_DEFAULTS.backendUrl,
+    apiKey: apiKeyInput.value.trim(),
+    model: modelSelect.value,
+    retrievalMode: retrievalModeSelect.value,
+    chunkSize: 512,
+    debugMode: debugModeCheckbox.checked,
+  });
+  updateModelDisplay();
+  checkConnection();
+  closeConfigModal();
+}
+
+function updateModelDisplay() {
+  const config = CONFIG.loadConfig();
+  modelBadge.textContent = config.model;
+  modelNameDisplay.textContent = config.model;
+}
+
+function updateStatus(message, color) {
+  statusChip.innerHTML = `<div class="dot ${escapeHtml(color)}"></div> ${escapeHtml(message)}`;
+}
+
+function switchPage(id, navEl) {
+  document.querySelectorAll('.page').forEach((page) => page.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach((item) => item.classList.remove('active'));
+  document.getElementById(`page-${id}`)?.classList.add('active');
+  if (navEl) navEl.classList.add('active');
+  if (id === 'docs') fetchDocuments();
+}
+
+async function checkConnection() {
+  try {
+    const response = await fetch(getBackendUrl('/health'));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    updateStatus('Connected', 'green');
+    return true;
+  } catch {
+    updateStatus('Disconnected', 'red');
+    return false;
+  }
+}
+
+async function handleFiles(files) {
+  for (const file of files) {
+    addUploadMessage(`Uploading ${file.name}...`);
+    const formData = new FormData();
+    formData.append('document', file);
+
+    try {
+      const response = await fetch(getBackendUrl('/upload'), {
+        method: 'POST',
+        body: formData
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Upload failed (${response.status})`);
+      addUploadMessage(`Uploaded ${file.name} successfully.`);
+    } catch (error) {
+      addUploadMessage(`Upload failed for ${file.name}: ${error.message}`);
+    }
+  }
+
+  fileInput.value = '';
+  setTimeout(fetchDocuments, 500);
+}
+
+function addUploadMessage(text) {
+  const msgId = `msg-${Date.now()}`;
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+  row.setAttribute('data-msg-id', msgId);
+  row.innerHTML = `<div class="msg-avatar ai">AI</div><div class="msg-body"><div class="msg-meta">SYSTEM · NOW</div><div class="msg-bubble">${displayResponseText(text)}</div></div>`;
+  chatFeed.appendChild(row);
+  chatFeed.scrollTop = chatFeed.scrollHeight;
+}
+
+async function fetchDocuments() {
+  try {
+    const response = await fetch(getBackendUrl('/documents'));
+    const payload = await response.json().catch(() => []);
+    documentsCache = Array.isArray(payload) ? payload : payload.documents || [];
+    renderDocList(documentsCache);
+  } catch (error) {
+    console.warn('Failed to fetch documents:', error);
+    renderDocList([]);
+  }
+}
+
+function renderDocList(docs) {
+  const list = document.getElementById('docList');
+  if (!docs || docs.length === 0) {
+    list.innerHTML = `<div class="doc-item" style="opacity:0.5"><div class="doc-item-header"><div class="doc-icon">DOC</div><div class="doc-name">No documents yet</div></div><div class="doc-stats"><div class="doc-stat">Upload a file to get started</div></div></div>`;
+    renderDocDetail(null);
+    return;
+  }
+
+  list.innerHTML = docs.map((doc) => `
+    <div class="doc-item" data-doc-id="${escapeHtml(doc.id)}" onclick="selectDoc('${escapeHtml(doc.id)}', event)">
+      <div class="doc-item-header">
+        <div class="doc-icon">${getIcon(doc.filename)}</div>
+        <div class="doc-name">${escapeHtml(doc.filename)}</div>
+        <div class="doc-status"><div class="status-pill">${escapeHtml(doc.status || 'ready')}</div></div>
+      </div>
+      <div class="doc-stats">
+        <div class="doc-stat">${doc.chunk_count || 0} <span>chunks</span></div>
+        <div class="doc-stat">${doc.token_count || 0} <span>tokens</span></div>
+      </div>
+    </div>
+  `).join('');
+
+  const firstDoc = docs[0];
+  renderDocDetail(firstDoc);
+  list.querySelector('.doc-item')?.classList.add('selected');
+}
+
+function getIcon(filename = '') {
+  const ext = filename.split('.').pop().toLowerCase();
+  return { pdf: 'PDF', txt: 'TXT', md: 'MD', json: 'JSON', csv: 'CSV' }[ext] || 'DOC';
+}
+
+function selectDoc(id, event) {
+  const doc = documentsCache.find((entry) => entry.id === id);
+  document.querySelectorAll('.doc-item').forEach((element) => element.classList.remove('selected'));
+  event?.currentTarget?.classList.add('selected');
+  renderDocDetail(doc || null);
+}
+
+function renderDocDetail(doc) {
+  const detail = document.getElementById('docDetail');
+  if (!doc) {
+    detail.innerHTML = `
+      <div class="detail-hdr">
+        <h2>Document Details</h2>
+        <div class="detail-meta"><span>Select a document to view details</span></div>
+      </div>
+      <div class="detail-body">
+        <div style="text-align:center;padding:40px;color:var(--text-3)">
+          <div style="font-size:48px;margin-bottom:16px">DOC</div>
+          <p>Upload or select a document to view its details</p>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  detail.innerHTML = `
+    <div class="detail-hdr">
+      <h2>${escapeHtml(doc.filename)}</h2>
+      <div class="detail-meta">
+        <span>ID: ${escapeHtml(doc.id)}</span>
+        <span>Status: ${escapeHtml(doc.status || 'ready')}</span>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-grid">
+        <div class="stat-card">
+          <div class="stat-card-label">Chunks</div>
+          <div class="stat-card-value amber">${doc.chunk_count || 0}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Tokens</div>
+          <div class="stat-card-value blue">${doc.token_count || 0}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Size</div>
+          <div class="stat-card-value green">${formatBytes(doc.size || 0)}</div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title">Metadata</div>
+        <div class="stat-card">
+          <div class="doc-stat">Created: <span>${doc.created_at || 'Unknown'}</span></div>
+          <div class="doc-stat">Average similarity: <span>${(doc.avg_similarity || 0).toFixed(2)}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let size = bytes;
+  let index = 0;
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024;
+    index += 1;
+  }
+  return `${size.toFixed(size >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
+}
+
+async function sendMessage() {
+  const text = sanitizeQuery(chatInput.value.trim());
+  if (!text || isStreaming) return;
+
+  const connected = await checkConnection();
+  if (!connected) {
+    addMessage('ai', 'Cannot connect to backend. Open Config and check the URL.');
+    return;
+  }
+
+  addMessage('user', text);
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  const aiMsgId = addMessage('ai', 'Thinking...');
+  const aiBubble = document.querySelector(`[data-msg-id="${aiMsgId}"] .msg-bubble`);
+
+  isStreaming = true;
+  sendBtn.disabled = true;
+  updateStatus('Generating...', 'amber');
+
+  try {
+    const config = CONFIG.loadConfig();
+    const response = await fetch(getBackendUrl('/query'), {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        query: text,
+        model: config.model,
+        retrieval_mode: config.retrievalMode,
+        stream: false
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Server error: ${response.status}`);
+
+    aiBubble.innerHTML = formatMarkdown(displayResponseText(data.answer || 'No response'));
+    if (Array.isArray(data.sources) && data.sources.length > 0) {
+      addSourcesToMessage(aiMsgId, data.sources);
+    }
+    updateStatus('Connected', 'green');
+  } catch (error) {
+    aiBubble.innerHTML = `<span style="color:var(--red)">Error: ${displayResponseText(error.message)}</span>`;
+    updateStatus('Error', 'red');
+  } finally {
+    isStreaming = false;
+    sendBtn.disabled = false;
+  }
+}
+
+function addMessage(role, content) {
+  const msgId = `msg-${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  row.setAttribute('data-msg-id', msgId);
+  const avatar = role === 'user' ? 'Y' : 'AI';
+  const metaText = role === 'user' ? 'YOU · NOW' : 'AI · NOW';
+  row.innerHTML = `<div class="msg-avatar ${role}">${avatar}</div><div class="msg-body"><div class="msg-meta">${metaText}</div><div class="msg-bubble">${formatMarkdown(displayResponseText(content))}</div><div class="sources-strip" style="display:none;"></div></div>`;
+  chatFeed.appendChild(row);
+  chatFeed.scrollTop = chatFeed.scrollHeight;
+  return msgId;
+}
+
+function addSourcesToMessage(msgId, sources) {
+  const row = document.querySelector(`[data-msg-id="${msgId}"]`);
+  const strip = row?.querySelector('.sources-strip');
+  if (!strip) return;
+  strip.style.display = 'flex';
+  strip.innerHTML = sources.map((source) => `<div class="source-tag">${displayResponseText(source.filename || 'Doc')} (${(source.score || 0).toFixed(3)})</div>`).join('');
+}
+
+function formatMarkdown(text) {
+  if (!text) return '';
+  return text
+    .replace(/```(\w+)?\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+}
+
+function handleChatKey(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+}
+
+function clearChat() {
+  chatFeed.innerHTML = `<div class="msg-row"><div class="msg-avatar ai">AI</div><div class="msg-body"><div class="msg-meta">NEURAL ENGINE · NOW</div><div class="msg-bubble">Session cleared. Ask me anything!</div></div></div>`;
+}
+
+updateModelDisplay();
+checkConnection();
+fetchDocuments();
+
+// Auto-show config modal if not configured
+if (!CONFIG.isConfigured()) {
+  showConfigModal();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Streaming Test</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui; max-width: 800px; margin: 0 auto; padding: 20px; background: #1a1a2e; color: #eee; }
+    h1 { color: #00d4ff; margin-bottom: 20px; }
+    .status { padding: 10px; margin-bottom: 20px; border-radius: 5px; background: #16213e; }
+    .status.streaming { background: #1a4a1a; color: #00ff00; }
+    .status.fallback { background: #4a3a1a; color: #ffaa00; }
+    .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+    input { flex: 1; padding: 12px; border: 1px solid #333; border-radius: 5px; background: #16213e; color: #fff; font-size: 16px; }
+    button { padding: 12px 24px; background: #00d4ff; border: none; border-radius: 5px; color: #000; font-weight: bold; cursor: pointer; }
+    button:hover { background: #00a8cc; }
+    .response { background: #16213e; padding: 20px; border-radius: 5px; min-height: 100px; white-space: pre-wrap; }
+    .response .token { color: #00d4ff; }
+    .response .source { font-size: 12px; color: #888; margin-left: 10px; }
+    .metrics { margin-top: 20px; padding: 10px; background: #0f0f1a; border-radius: 5px; font-family: monospace; font-size: 12px; }
+    .log { margin-top: 20px; font-size: 12px; color: #888; max-height: 200px; overflow-y: auto; }
+    .log-entry { padding: 2px 0; border-bottom: 1px solid #222; }
+    .log-entry.error { color: #ff4444; }
+    .log-entry.success { color: #44ff44; }
+  </style>
+</head>
+<body>
+  <h1>RAG Streaming Test</h1>
+  
+  <div id="status" class="status">Ready</div>
+  
+  <div class="input-group">
+    <input type="text" id="query" placeholder="Enter your query..." value="What is RAG?">
+    <button onclick="sendQuery()">Send</button>
+  </div>
+  
+  <div class="response" id="response"><span class="token"></span></div>
+  
+  <div class="metrics" id="metrics" style="display:none;">
+    <strong>Metrics:</strong>
+    <pre id="metricsContent"></pre>
+  </div>
+  
+  <div class="log" id="log"></div>
+
+  <script>
+    let currentEventSource = null;
+    let accumulatedText = "";
+
+    function log(message, type = "") {
+      const logDiv = document.getElementById("log");
+      const entry = document.createElement("div");
+      entry.className = `log-entry ${type}`;
+      entry.textContent = `${new Date().toLocaleTimeString()} - ${message}`;
+      logDiv.insertBefore(entry, logDiv.firstChild);
+    }
+
+    function updateStatus(text, className = "") {
+      const status = document.getElementById("status");
+      status.textContent = text;
+      status.className = `status ${className}`;
+    }
+
+    function sendQuery() {
+      const query = document.getElementById("query").value.trim();
+      if (!query) return;
+
+      // Close existing connection
+      if (currentEventSource) {
+        currentEventSource.close();
+      }
+
+      // Reset UI
+      accumulatedText = "";
+      document.getElementById("response").innerHTML = '<span class="token"></span>';
+      document.getElementById("metrics").style.display = "none";
+      updateStatus("⚡ Streaming...", "streaming");
+      log(`Starting stream: "${query}"`);
+
+      // Create SSE connection (try 127.0.0.1 for WSL compatibility)
+      const url = `http://127.0.0.1:3000/query/stream?query=${encodeURIComponent(query)}&sessionId=test_${Date.now()}`;
+      log(`URL: ${url}`);
+      
+      currentEventSource = new EventSource(url);
+
+      currentEventSource.onopen = () => {
+        log("Connection opened", "success");
+      };
+
+      currentEventSource.onmessage = (event) => {
+        const data = event.data;
+        log(`Received: ${data.substring(0, 100)}${data.length > 100 ? "..." : ""}`);
+
+        if (data === "[DONE]") {
+          log("Stream completed", "success");
+          updateStatus("✅ Complete");
+          currentEventSource.close();
+          currentEventSource = null;
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(data);
+          
+          if (parsed.type === "token") {
+            accumulatedText += parsed.content;
+            const responseDiv = document.getElementById("response");
+            const tokenSpan = responseDiv.querySelector(".token");
+            tokenSpan.textContent = accumulatedText;
+            const sourceSpan = responseDiv.querySelector(".source") || document.createElement("span");
+            sourceSpan.className = "source";
+            sourceSpan.textContent = `[${parsed.source}]`;
+            if (!responseDiv.querySelector(".source")) {
+              responseDiv.appendChild(sourceSpan);
+            }
+          } 
+          else if (parsed.type === "fallback") {
+            log(`⚠️ FALLBACK: ${parsed.message}`, "error");
+            updateStatus(`⚠️ ${parsed.message}`, "fallback");
+          } 
+          else if (parsed.type === "metrics") {
+            log(`Metrics: ${JSON.stringify(parsed.data)}`);
+            document.getElementById("metricsContent").textContent = JSON.stringify(parsed.data, null, 2);
+            document.getElementById("metrics").style.display = "block";
+          }
+          else if (parsed.type === "error") {
+            log(`ERROR: ${parsed.message}`, "error");
+            updateStatus(`❌ Error: ${parsed.message}`);
+          }
+        } catch (e) {
+          log(`Parse error: ${e.message}`);
+        }
+      };
+
+      currentEventSource.onerror = (error) => {
+        log(`Error: ${JSON.stringify(error)}`, "error");
+        updateStatus("❌ Connection error");
+        currentEventSource.close();
+        currentEventSource = null;
+      };
+    }
+
+    // Allow Enter key to submit
+    document.getElementById("query").addEventListener("keypress", (e) => {
+      if (e.key === "Enter") sendQuery();
+    });
+
+    // Initial test
+    log("Page loaded. Ready for streaming test.");
+  </script>
+</body>
+</html>

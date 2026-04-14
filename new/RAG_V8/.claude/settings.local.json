@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(python -m chromadb --version)",
+      "Bash(python3 -m chromadb --version)",
+      "Bash(pip list:*)",
+      "Bash(pip3 list:*)",
+      "Bash(docker:*)",
+      "Bash(python:*)",
+      "Bash(mkdir:*)",
+      "Bash(npm view:*)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /PID 1708 /F)",
+      "Bash(kill -9 1708)",
+      "Bash(powershell Stop-Process -Id 1708 -Force:*)",
+      "Bash(findstr \":3000.*LISTEN\")",
+      "Bash(tasklist:*)",
+      "Bash(npm start:*)"
+    ]
+  }
+}

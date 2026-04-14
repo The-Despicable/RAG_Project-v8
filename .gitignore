@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Environment files with secrets
+.env
+.env.local
+.env.*.local
+rag.env
+
+# Database files
+*.db
+*.sqlite3
+*.sqlite
+
+# Logs
+*.log
+tmp-*.log
+
+# Uploads
+uploads/
+
+# Chroma data
+chroma_data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Zip files
+*.zip
+*.tar.gz
+
+# Node modules in subdirs
+backend/node_modules/

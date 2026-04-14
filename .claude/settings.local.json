@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-Process node:*)",
+      "Bash(Stop-Process -Force)",
+      "Bash(npm start:*)",
+      "Bash(Tee-Object -FilePath backend-startup.log)",
+      "Bash(curl:*)",
+      "Bash(pkill -f \"node .* server.js\")",
+      "Bash(kill:*)",
+      "Bash(node server.js)",
+      "Bash(OLLAMA_API_KEY=38f8f326a0334645b3bb8b88fd14da57 node server.js)",
+      "Bash(pm2 list:*)",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /F /PID 18892)",
+      "Bash(powershell:*)",
+      "Bash(docker:*)"
+    ]
+  }
+}

@@ -1,0 +1,2170 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Obsidian Architect | RAG OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #171717;
+    --surface-2: #1e1e1e;
+    --surface-3: #252525;
+    --border: #2a2a2a;
+    --border-hi: #3a3a3a;
+    --amber: #ffb786;
+    --amber-2: #f57c00;
+    --amber-dim: rgba(255,183,134,0.12);
+    --amber-glow: rgba(255,183,134,0.06);
+    --blue: #98cbff;
+    --blue-dim: rgba(152,203,255,0.1);
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.1);
+    --red: #f87171;
+    --text: #e8e6e3;
+    --text-2: #a09d99;
+    --text-3: #5a5755;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --radius: 6px;
+    --radius-lg: 10px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,183,134,0.04) 0%, transparent 70%);
+    top: -200px; right: -100px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(152,203,255,0.03) 0%, transparent 70%);
+    bottom: -100px; left: 200px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Grid noise texture */
+  .noise {
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,183,134,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,183,134,0.015) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .layout {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 52px 1fr;
+    height: 100vh;
+  }
+
+  /* ─── TOPBAR ─── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: rgba(23,23,23,0.9);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 0;
+  }
+
+  .brand {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--amber);
+    letter-spacing: -0.5px;
+    margin-right: 32px;
+  }
+
+  .brand sub {
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--text-3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    vertical-align: super;
+    margin-left: 6px;
+    font-family: var(--mono);
+  }
+
+  .topbar-meta {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 10px;
+    color: var(--text-2);
+    letter-spacing: 0.5px;
+  }
+
+  .chip .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+  }
+
+  .chip .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); animation: breathe 2s ease-in-out infinite; }
+  .chip .dot.amber { background: var(--amber); }
+  .chip .dot.blue { background: var(--blue); }
+
+  @keyframes breathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 16px 0;
+    gap: 4px;
+    overflow-y: auto;
+  }
+
+  .nav-section {
+    padding: 0 12px;
+    margin-bottom: 4px;
+  }
+
+  .nav-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    padding: 6px 8px 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text-3);
+    font-size: 12px;
+    font-family: var(--sans);
+    font-weight: 500;
+    position: relative;
+    border: 1px solid transparent;
+  }
+
+  .nav-item:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .nav-item.active {
+    background: var(--amber-dim);
+    color: var(--amber);
+    border-color: rgba(255,183,134,0.15);
+  }
+
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 25%; bottom: 25%;
+    width: 2px;
+    background: var(--amber);
+    border-radius: 0 2px 2px 0;
+    margin-left: -12px;
+  }
+
+  .nav-icon {
+    width: 16px; height: 16px;
+    opacity: 0.6;
+    flex-shrink: 0;
+  }
+
+  .nav-item.active .nav-icon { opacity: 1; }
+
+  .nav-badge {
+    margin-left: auto;
+    font-size: 9px;
+    padding: 1px 6px;
+    background: var(--surface-3);
+    border-radius: 100px;
+    color: var(--text-3);
+  }
+
+  .nav-item.active .nav-badge {
+    background: rgba(255,183,134,0.2);
+    color: var(--amber);
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .new-btn {
+    width: 100%;
+    padding: 9px;
+    background: var(--amber);
+    color: #1a0a00;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .new-btn:hover { background: #ffcba4; transform: translateY(-1px); }
+  .new-btn:active { transform: translateY(0); }
+
+  /* ─── MAIN ─── */
+  .main {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── PAGES ─── */
+  .page {
+    display: none;
+    flex: 1;
+    overflow: hidden;
+    flex-direction: column;
+  }
+
+  .page.active {
+    display: flex;
+  }
+
+  /* ═══════════════════════════════════════
+     PAGE 1: NEURAL CHAT
+  ═══════════════════════════════════════ */
+
+  .chat-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .chat-header-info h2 {
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .chat-header-info p {
+    font-size: 10px;
+    color: var(--text-3);
+    margin-top: 1px;
+  }
+
+  .chat-header-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .toggle-group {
+    display: flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .toggle-btn {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text-3);
+    transition: all 0.15s;
+  }
+
+  .toggle-btn.active {
+    background: var(--amber-dim);
+    color: var(--amber);
+  }
+
+  /* Chat messages */
+  .chat-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-feed::-webkit-scrollbar { width: 4px; }
+  .chat-feed::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+  .msg-row {
+    display: flex;
+    gap: 12px;
+    max-width: 780px;
+  }
+
+  .msg-row.user {
+    flex-direction: row-reverse;
+    margin-left: auto;
+  }
+
+  .msg-avatar {
+    width: 30px; height: 30px;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+
+  .msg-avatar.ai {
+    background: var(--amber-dim);
+    border-color: rgba(255,183,134,0.2);
+    color: var(--amber);
+  }
+
+  .msg-avatar.user {
+    background: var(--surface-3);
+    color: var(--text-2);
+  }
+
+  .msg-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .msg-meta {
+    font-size: 9px;
+    color: var(--text-3);
+    letter-spacing: 0.5px;
+    padding: 0 2px;
+  }
+
+  .msg-row.user .msg-meta {
+    text-align: right;
+  }
+
+  .msg-bubble {
+    padding: 12px 16px;
+    border-radius: var(--radius-lg);
+    font-size: 13px;
+    line-height: 1.7;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .msg-row.user .msg-bubble {
+    background: var(--surface-3);
+    border-color: var(--border-hi);
+  }
+
+  .msg-bubble code {
+    font-family: var(--mono);
+    background: rgba(255,183,134,0.1);
+    color: var(--amber);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+
+  .chunk-ref {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface-3);
+    border: 1px solid var(--border-hi);
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--blue);
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-left: 4px;
+  }
+
+  .chunk-ref:hover {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+  }
+
+  .sources-strip {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+
+  .source-tag {
+    font-size: 10px;
+    padding: 3px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .source-tag .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+
+  /* Typing indicator */
+  .typing {
+    display: flex;
+    gap: 4px;
+    padding: 10px 14px;
+    align-items: center;
+  }
+
+  .typing span {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--amber);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+  }
+
+  /* Chat input */
+  .chat-input-area {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .input-wrapper {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    transition: border-color 0.2s;
+    overflow: hidden;
+  }
+
+  .input-wrapper:focus-within {
+    border-color: rgba(255,183,134,0.4);
+    box-shadow: 0 0 0 3px rgba(255,183,134,0.06);
+  }
+
+  .input-row {
+    display: flex;
+    align-items: flex-end;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .chat-textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    resize: none;
+    height: 36px;
+    max-height: 120px;
+    padding: 2px 0;
+  }
+
+  .chat-textarea::placeholder { color: var(--text-3); }
+
+  .input-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+
+  .icon-btn {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-3);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    font-size: 12px;
+  }
+
+  .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+
+  .send-btn {
+    width: 32px; height: 32px;
+    border-radius: var(--radius);
+    background: var(--amber);
+    border: none;
+    color: #1a0a00;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    font-size: 14px;
+  }
+
+  .send-btn:hover { background: #ffcba4; }
+  .send-btn:active { transform: scale(0.93); }
+
+  .input-footer {
+    padding: 6px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .model-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--text-3);
+    cursor: pointer;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: all 0.15s;
+  }
+
+  .model-selector:hover { border-color: var(--border-hi); color: var(--text-2); }
+  .model-badge { color: var(--amber); font-weight: 500; }
+
+  .input-hint {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--text-3);
+  }
+
+  /* Context panel */
+  .ctx-panel {
+    position: absolute;
+    right: 0; top: 52px; bottom: 0;
+    width: 280px;
+    background: rgba(23,23,23,0.95);
+    backdrop-filter: blur(20px);
+    border-left: 1px solid var(--border);
+    transform: translateX(100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+  }
+
+  .ctx-panel.open { transform: translateX(0); }
+
+  .ctx-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ctx-title {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+
+  .ctx-close {
+    background: none;
+    border: none;
+    color: var(--text-3);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .ctx-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .ctx-section-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 8px;
+  }
+
+  .token-bar {
+    background: var(--surface-2);
+    border-radius: 100px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .token-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--amber));
+    border-radius: 100px;
+    transition: width 0.5s;
+  }
+
+  .chunk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .chunk-item {
+    padding: 8px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 10px;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .chunk-item:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .chunk-item .chunk-id {
+    color: var(--blue);
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+
+  .retrieval-chain {
+    position: relative;
+  }
+
+  .chain-step {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding-bottom: 16px;
+    position: relative;
+  }
+
+  .chain-step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 20px;
+    bottom: 0;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .step-dot {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    border: 1px solid var(--border-hi);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-dot::after {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-3);
+  }
+
+  .step-dot.amber::after { background: var(--amber); }
+  .step-dot.blue::after { background: var(--blue); }
+
+  .step-info p { font-size: 11px; font-weight: 500; color: var(--text); }
+  .step-info span { font-size: 10px; color: var(--text-3); font-family: var(--mono); }
+
+  /* ═══════════════════════════════════════
+     PAGE 2: DOCUMENTS
+  ═══════════════════════════════════════ */
+
+  .docs-layout {
+    flex: 1;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+  }
+
+  .docs-sidebar {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-hdr {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .panel-hdr h3 {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .panel-hdr-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .sm-btn {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .sm-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+  .sm-btn.primary {
+    background: var(--amber-dim);
+    border-color: rgba(255,183,134,0.25);
+    color: var(--amber);
+  }
+
+  .drop-zone {
+    margin: 16px;
+    border: 1px dashed var(--border-hi);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .drop-zone:hover {
+    border-color: var(--amber);
+    background: var(--amber-glow);
+  }
+
+  .drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .drop-icon { font-size: 24px; margin-bottom: 6px; }
+  .drop-zone p { font-size: 11px; color: var(--text-2); }
+  .drop-zone strong { color: var(--amber); }
+
+  .doc-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .doc-list::-webkit-scrollbar { width: 3px; }
+  .doc-list::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+  .doc-item {
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .doc-item:hover { border-color: var(--border-hi); }
+  .doc-item.selected { border-color: rgba(255,183,134,0.3); background: var(--amber-dim); }
+
+  .doc-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .doc-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .doc-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--sans);
+  }
+
+  .doc-status {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .status-pill {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 100px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .status-pill.ready { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .status-pill.processing { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,183,134,0.2); animation: statusPulse 1.5s infinite; }
+  .status-pill.error { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+
+  @keyframes statusPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  .doc-stats {
+    display: flex;
+    gap: 10px;
+  }
+
+  .doc-stat {
+    font-size: 10px;
+    color: var(--text-3);
+  }
+
+  .doc-stat span { color: var(--text-2); }
+
+  /* Doc detail panel */
+  .doc-detail {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .detail-hdr {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .detail-hdr h2 {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .detail-hdr .detail-meta {
+    display: flex;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--text-3);
+  }
+
+  .detail-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .detail-body::-webkit-scrollbar { width: 4px; }
+  .detail-body::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+  }
+
+  .stat-card-label {
+    font-size: 10px;
+    color: var(--text-3);
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .stat-card-value {
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-card-value.amber { color: var(--amber); }
+  .stat-card-value.blue { color: var(--blue); }
+  .stat-card-value.green { color: var(--green); }
+
+  .stat-card-sub {
+    font-size: 10px;
+    color: var(--text-3);
+    margin-top: 4px;
+  }
+
+  .section-title {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Chunk table */
+  .chunk-table {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .chunk-table-hdr {
+    display: grid;
+    grid-template-columns: 60px 80px 1fr 80px 80px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 9px;
+    color: var(--text-3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: var(--surface);
+  }
+
+  .chunk-table-row {
+    display: grid;
+    grid-template-columns: 60px 80px 1fr 80px 80px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-2);
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+
+  .chunk-table-row:last-child { border-bottom: none; }
+  .chunk-table-row:hover { background: var(--surface-3); }
+
+  .chunk-table-row .chunk-num { color: var(--amber); font-weight: 500; }
+  .chunk-table-row .chunk-score { color: var(--green); }
+  .chunk-table-row .chunk-tokens { color: var(--blue); }
+  .chunk-table-row .chunk-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+
+  /* Embedding viz */
+  .embed-viz {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .embed-canvas {
+    height: 120px;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
+  .embed-bar {
+    flex: 1;
+    background: var(--amber-dim);
+    border-radius: 2px 2px 0 0;
+    transition: height 0.5s;
+    border: 1px solid rgba(255,183,134,0.2);
+    position: relative;
+    cursor: pointer;
+  }
+
+  .embed-bar:hover { background: rgba(255,183,134,0.3); }
+
+  /* ═══════════════════════════════════════
+     PAGE 3: TOKEN USAGE
+  ═══════════════════════════════════════ */
+
+  .usage-layout {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .usage-layout::-webkit-scrollbar { width: 4px; }
+  .usage-layout::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+  .usage-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .usage-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .usage-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .usage-card.amber-card::before { background: linear-gradient(90deg, var(--amber), transparent); }
+  .usage-card.blue-card::before { background: linear-gradient(90deg, var(--blue), transparent); }
+  .usage-card.green-card::before { background: linear-gradient(90deg, var(--green), transparent); }
+  .usage-card.red-card::before { background: linear-gradient(90deg, var(--red), transparent); }
+
+  .usage-card-label {
+    font-size: 10px;
+    color: var(--text-3);
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+
+  .usage-card-value {
+    font-family: var(--sans);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .usage-card.amber-card .usage-card-value { color: var(--amber); }
+  .usage-card.blue-card .usage-card-value { color: var(--blue); }
+  .usage-card.green-card .usage-card-value { color: var(--green); }
+  .usage-card.red-card .usage-card-value { color: var(--red); }
+
+  .usage-card-delta {
+    font-size: 10px;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .delta-up { color: var(--green); }
+  .delta-down { color: var(--red); }
+
+  /* Usage timeline */
+  .chart-container {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .chart-header h3 {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 14px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--text-3);
+  }
+
+  .legend-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .chart-area {
+    height: 180px;
+    position: relative;
+    border-left: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* SVG chart */
+  .chart-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Model breakdown */
+  .model-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .model-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .model-name {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    width: 160px;
+    flex-shrink: 0;
+  }
+
+  .model-bar-wrap {
+    flex: 1;
+    background: var(--surface-3);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+  }
+
+  .model-bar {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .model-tokens {
+    font-size: 11px;
+    color: var(--text-2);
+    font-weight: 500;
+    width: 80px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .model-pct {
+    font-size: 10px;
+    color: var(--text-3);
+    width: 40px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Session log */
+  .session-log {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .log-hdr {
+    display: grid;
+    grid-template-columns: 120px 140px 80px 80px 1fr 80px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 9px;
+    color: var(--text-3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: var(--surface);
+  }
+
+  .log-row {
+    display: grid;
+    grid-template-columns: 120px 140px 80px 80px 1fr 80px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-2);
+    transition: background 0.1s;
+    cursor: pointer;
+    align-items: center;
+  }
+
+  .log-row:last-child { border-bottom: none; }
+  .log-row:hover { background: var(--surface-3); }
+
+  .log-time { color: var(--text-3); font-family: var(--mono); }
+  .log-model { color: var(--text-2); }
+  .log-in { color: var(--blue); }
+  .log-out { color: var(--amber); }
+  .log-total { color: var(--text); font-weight: 500; }
+  .log-cost { color: var(--green); }
+
+  /* Gauge component */
+  .gauges-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .gauge-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .gauge-svg { width: 100px; height: 60px; }
+
+  .gauge-label {
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    text-align: center;
+  }
+
+  .gauge-sub {
+    font-size: 10px;
+    color: var(--text-3);
+    text-align: center;
+  }
+
+  /* Shared scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--amber); }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<div class="layout">
+
+  <!-- ─── TOPBAR ─── -->
+  <header class="topbar">
+    <div class="brand">Obsidian Architect <sub>RAG OS · v2.1</sub></div>
+
+    <div class="topbar-meta">
+      <div class="chip"><div class="dot amber"></div> Hybrid Stack</div>
+      <div class="chip"><div class="dot blue"></div> 14.5k Vectors</div>
+      <div class="chip"><div class="dot green"></div> System Ready</div>
+    </div>
+  </header>
+
+  <!-- ─── SIDEBAR ─── -->
+  <nav class="sidebar">
+    <div class="nav-section">
+      <div class="nav-label">Workspace</div>
+
+      <div class="nav-item active" onclick="switchPage('chat', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 10.5A2.5 2.5 0 0111.5 13H5L2 15V4.5A2.5 2.5 0 014.5 2h7A2.5 2.5 0 0114 4.5v6z"/>
+        </svg>
+        Neural Chat
+        <span class="nav-badge">3</span>
+      </div>
+
+      <div class="nav-item" onclick="switchPage('docs', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6L9 2z"/>
+          <path d="M9 2v4h4"/>
+        </svg>
+        Documents
+        <span class="nav-badge">3</span>
+      </div>
+
+      <div class="nav-item" onclick="switchPage('tokens', this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="10" width="3" height="4" rx="0.5"/>
+          <rect x="6.5" y="6" width="3" height="8" rx="0.5"/>
+          <rect x="11" y="3" width="3" height="11" rx="0.5"/>
+        </svg>
+        Token Usage
+        <span class="nav-badge">Live</span>
+      </div>
+    </div>
+
+    <div class="nav-section" style="margin-top:8px">
+      <div class="nav-label">System</div>
+
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="8" cy="8" r="3"/>
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2"/>
+        </svg>
+        Config
+      </div>
+
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M2 4h12M2 8h8M2 12h10"/>
+        </svg>
+        Eval Harness
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="new-btn">+ New Session</button>
+    </div>
+  </nav>
+
+  <!-- ─── MAIN CONTENT ─── -->
+  <main class="main">
+
+    <!-- ════════════════════════════════
+         PAGE 1: NEURAL CHAT
+    ════════════════════════════════ -->
+    <div class="page active" id="page-chat">
+
+      <!-- Chat header -->
+      <div class="chat-header">
+        <div style="width:36px;height:36px;background:var(--amber-dim);border:1px solid rgba(255,183,134,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;">⬡</div>
+        <div class="chat-header-info">
+          <h2>RAG Intelligence</h2>
+          <p>Hybrid BM25 + TF-IDF + pgvector · RRF + MMR reranking · 3 docs indexed</p>
+        </div>
+        <div class="chat-header-actions">
+          <div class="toggle-group">
+            <button class="toggle-btn active">Strict Q&A</button>
+            <button class="toggle-btn">Creative</button>
+          </div>
+          <button class="sm-btn" onclick="document.querySelector('.ctx-panel').classList.toggle('open')">Context ⟶</button>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div class="chat-feed" id="chatFeed">
+
+        <!-- AI welcome -->
+        <div class="msg-row">
+          <div class="msg-avatar ai">⬡</div>
+          <div class="msg-body">
+            <div class="msg-meta">NEURAL ENGINE · NOW</div>
+            <div class="msg-bubble">
+              System initialized. I have indexed <code>3 documents</code> across <code>14,500</code> vector embeddings using your hybrid retrieval stack.<br><br>
+              Retrieval pipeline active: <strong>BM25 → TF-IDF → pgvector → RRF → MMR</strong>. Ready for queries.
+            </div>
+          </div>
+        </div>
+
+        <!-- User -->
+        <div class="msg-row user">
+          <div class="msg-avatar user">Y</div>
+          <div class="msg-body">
+            <div class="msg-meta">LEAD RESEARCHER · 14:22</div>
+            <div class="msg-bubble">
+              Summarize the main growth drivers for next quarter based on the revenue projection file. Use specific numeric citations.
+            </div>
+          </div>
+        </div>
+
+        <!-- AI response with chunks -->
+        <div class="msg-row">
+          <div class="msg-avatar ai">⬡</div>
+          <div class="msg-body">
+            <div class="msg-meta">NEURAL ENGINE · 14:22</div>
+            <div class="msg-bubble">
+              Analysis of <code>q3_revenue_projections.pdf</code> identifies three primary growth vectors:<br><br>
+              <strong>01. Enterprise Expansion</strong> — Predicted 22% increase in seat licenses, driven by mid-market segment. <span class="chunk-ref">CH-112</span><br><br>
+              <strong>02. API Monetization</strong> — Tiered pricing structure expected to yield $1.2M in Q4. <span class="chunk-ref">CH-84</span><br><br>
+              <strong>03. Geographic Expansion</strong> — APAC launch scheduled Q3 with 18% revenue contribution forecast. <span class="chunk-ref">CH-091</span>
+            </div>
+            <div class="sources-strip">
+              <div class="source-tag"><div class="dot"></div> q3_revenue_projections.pdf</div>
+              <div class="source-tag"><div class="dot"></div> cos_sim: 0.892</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Input area -->
+      <div class="chat-input-area">
+        <div class="input-wrapper">
+          <div class="input-row">
+            <button class="icon-btn" title="Attach file">⊕</button>
+            <textarea class="chat-textarea" id="chatInput" placeholder="Ask your intelligence system anything..." rows="1"
+              onkeydown="handleChatKey(event)" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+            <div class="input-actions">
+              <button class="send-btn" onclick="sendMessage()" title="Send">➤</button>
+            </div>
+          </div>
+          <div class="input-footer">
+            <div class="model-selector">
+              <span>Model:</span>
+              <span class="model-badge">GPT-4o-RAG</span>
+              <span style="color:var(--text-3)">▾</span>
+            </div>
+            <div class="model-selector" style="margin-left:8px">
+              <span>Retrieval:</span>
+              <span class="model-badge">Hybrid</span>
+              <span style="color:var(--text-3)">▾</span>
+            </div>
+            <div class="input-hint">⏎ Send · ⇧⏎ Newline</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context insight panel (slide-over) -->
+      <div class="ctx-panel" id="ctxPanel">
+        <div class="ctx-header">
+          <div class="ctx-title">Context Window</div>
+          <button class="ctx-close" onclick="document.querySelector('.ctx-panel').classList.remove('open')">✕</button>
+        </div>
+        <div class="ctx-body">
+          <div>
+            <div class="ctx-section-label">Token Budget</div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:10px;">
+              <span style="color:var(--text-2)">Used</span>
+              <span style="color:var(--blue)">2,847 / 8,192</span>
+            </div>
+            <div class="token-bar">
+              <div class="token-fill" style="width:35%"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--text-3)">
+              <span>35% used</span>
+              <span>5,345 remaining</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="ctx-section-label">Active Chunks</div>
+            <div class="chunk-list">
+              <div class="chunk-item">
+                <div class="chunk-id">CH-112 · q3_projections.pdf</div>
+                <div>Enterprise seat license growth forecast...</div>
+              </div>
+              <div class="chunk-item">
+                <div class="chunk-id">CH-084 · q3_projections.pdf</div>
+                <div>API tiered pricing structure detail...</div>
+              </div>
+              <div class="chunk-item" style="opacity:0.5">
+                <div class="chunk-id">CH-091 · q3_projections.pdf</div>
+                <div>APAC market entry projections...</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="ctx-section-label">Retrieval Chain</div>
+            <div class="retrieval-chain">
+              <div class="chain-step">
+                <div class="step-dot amber"></div>
+                <div class="step-info">
+                  <p>Query Embedding</p>
+                  <span>dim: 1536 · model: text-3-small</span>
+                </div>
+              </div>
+              <div class="chain-step">
+                <div class="step-dot blue"></div>
+                <div class="step-info">
+                  <p>Hybrid Retrieval</p>
+                  <span>BM25 + TF-IDF + pgvector</span>
+                </div>
+              </div>
+              <div class="chain-step">
+                <div class="step-dot"></div>
+                <div class="step-info">
+                  <p>RRF Fusion</p>
+                  <span>k=60 · candidates: 30</span>
+                </div>
+              </div>
+              <div class="chain-step">
+                <div class="step-dot"></div>
+                <div class="step-info">
+                  <p>MMR Reranking</p>
+                  <span>λ=0.5 · top_k: 5</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════
+         PAGE 2: DOCUMENTS
+    ════════════════════════════════ -->
+    <div class="page" id="page-docs">
+      <div class="docs-layout">
+
+        <!-- Left: document list -->
+        <div class="docs-sidebar">
+          <div class="panel-hdr">
+            <h3>Documents</h3>
+            <div class="panel-hdr-actions">
+              <button class="sm-btn primary">Process All</button>
+            </div>
+          </div>
+
+           <div class="drop-zone">
+             <input type="file" id="fileInput" multiple accept=".pdf,.txt,.json,.csv,.md"/>
+             <div class="drop-icon">⬆</div>
+             <p><strong>Drop files</strong> or click to browse<br/>PDF · TXT · JSON · CSV · MD</p>
+           </div>
+
+          <div class="doc-list" id="docList">
+            <!-- filled by JS -->
+          </div>
+        </div>
+
+        <!-- Right: document detail -->
+        <div class="doc-detail" id="docDetail">
+          <!-- filled by JS -->
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════
+         PAGE 3: TOKEN USAGE
+    ════════════════════════════════ -->
+    <div class="page" id="page-tokens">
+      <div class="usage-layout">
+
+        <!-- Metric cards -->
+        <div class="usage-row">
+          <div class="usage-card amber-card">
+            <div class="usage-card-label">TOTAL TOKENS TODAY</div>
+            <div class="usage-card-value">284k</div>
+            <div class="usage-card-delta"><span class="delta-up">↑ 12.4%</span> vs yesterday</div>
+          </div>
+          <div class="usage-card blue-card">
+            <div class="usage-card-label">INPUT TOKENS</div>
+            <div class="usage-card-value">198k</div>
+            <div class="usage-card-delta"><span class="delta-up">↑ 8.1%</span> vs yesterday</div>
+          </div>
+          <div class="usage-card green-card">
+            <div class="usage-card-label">OUTPUT TOKENS</div>
+            <div class="usage-card-value">86k</div>
+            <div class="usage-card-delta"><span class="delta-up">↑ 21.7%</span> vs yesterday</div>
+          </div>
+          <div class="usage-card amber-card">
+            <div class="usage-card-label">EST. COST (USD)</div>
+            <div class="usage-card-value">$0.84</div>
+            <div class="usage-card-delta"><span class="delta-up">↑ $0.11</span> vs yesterday</div>
+          </div>
+        </div>
+
+        <!-- Gauge row -->
+        <div class="gauges-row">
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 100 60">
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="url(#gaugeAmber)" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="44"/>
+              <defs>
+                <linearGradient id="gaugeAmber" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#f57c00"/>
+                  <stop offset="100%" stop-color="#ffb786"/>
+                </linearGradient>
+              </defs>
+              <text x="50" y="48" text-anchor="middle" fill="#ffb786" font-family="Syne" font-size="14" font-weight="800">65%</text>
+            </svg>
+            <div class="gauge-label">Context Fill Rate</div>
+            <div class="gauge-sub">avg per session</div>
+          </div>
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 100 60">
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="url(#gaugeBlue)" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="75"/>
+              <defs>
+                <linearGradient id="gaugeBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#004a77"/>
+                  <stop offset="100%" stop-color="#98cbff"/>
+                </linearGradient>
+              </defs>
+              <text x="50" y="48" text-anchor="middle" fill="#98cbff" font-family="Syne" font-size="14" font-weight="800">40%</text>
+            </svg>
+            <div class="gauge-label">Retrieval Token %</div>
+            <div class="gauge-sub">of total context</div>
+          </div>
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 100 60">
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+              <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="url(#gaugeGreen)" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="25"/>
+              <defs>
+                <linearGradient id="gaugeGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#166534"/>
+                  <stop offset="100%" stop-color="#4ade80"/>
+                </linearGradient>
+              </defs>
+              <text x="50" y="48" text-anchor="middle" fill="#4ade80" font-family="Syne" font-size="14" font-weight="800">80%</text>
+            </svg>
+            <div class="gauge-label">Cache Hit Rate</div>
+            <div class="gauge-sub">embedding cache</div>
+          </div>
+        </div>
+
+        <!-- Timeline chart -->
+        <div class="chart-container">
+          <div class="chart-header">
+            <h3>Token Usage — Last 7 Days</h3>
+            <div class="chart-legend">
+              <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Input</div>
+              <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Output</div>
+            </div>
+          </div>
+          <div class="chart-area">
+            <svg class="chart-svg" viewBox="0 0 700 180" preserveAspectRatio="none">
+              <!-- Grid lines -->
+              <line x1="0" y1="45" x2="700" y2="45" stroke="#2a2a2a" stroke-width="1"/>
+              <line x1="0" y1="90" x2="700" y2="90" stroke="#2a2a2a" stroke-width="1"/>
+              <line x1="0" y1="135" x2="700" y2="135" stroke="#2a2a2a" stroke-width="1"/>
+              <!-- Input tokens area -->
+              <defs>
+                <linearGradient id="inputGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffb786" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#ffb786" stop-opacity="0.02"/>
+                </linearGradient>
+                <linearGradient id="outputGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#98cbff" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#98cbff" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+              <path d="M0,140 L100,110 L200,90 L300,120 L400,70 L500,80 L600,50 L700,60 L700,180 L0,180Z" fill="url(#inputGrad)"/>
+              <path d="M0,140 L100,110 L200,90 L300,120 L400,70 L500,80 L600,50 L700,60" fill="none" stroke="#ffb786" stroke-width="2" stroke-linejoin="round"/>
+              <!-- Output tokens -->
+              <path d="M0,160 L100,150 L200,130 L300,145 L400,120 L500,125 L600,100 L700,110 L700,180 L0,180Z" fill="url(#outputGrad)"/>
+              <path d="M0,160 L100,150 L200,130 L300,145 L400,120 L500,125 L600,100 L700,110" fill="none" stroke="#98cbff" stroke-width="2" stroke-linejoin="round"/>
+              <!-- Data points -->
+              <circle cx="0" cy="140" r="3" fill="#ffb786"/>
+              <circle cx="100" cy="110" r="3" fill="#ffb786"/>
+              <circle cx="200" cy="90" r="3" fill="#ffb786"/>
+              <circle cx="300" cy="120" r="3" fill="#ffb786"/>
+              <circle cx="400" cy="70" r="3" fill="#ffb786"/>
+              <circle cx="500" cy="80" r="3" fill="#ffb786"/>
+              <circle cx="600" cy="50" r="3" fill="#ffb786"/>
+              <circle cx="700" cy="60" r="4" fill="#ffb786" filter="url(#glow)"/>
+              <defs>
+                <filter id="glow">
+                  <feGaussianBlur stdDeviation="2" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <!-- X-axis labels -->
+              <text x="0" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Mon</text>
+              <text x="90" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Tue</text>
+              <text x="190" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Wed</text>
+              <text x="290" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Thu</text>
+              <text x="390" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Fri</text>
+              <text x="490" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Sat</text>
+              <text x="590" y="178" fill="#5a5755" font-family="DM Mono" font-size="10">Sun</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Model breakdown -->
+        <div>
+          <div class="section-title">By Model</div>
+          <div class="model-rows">
+            <div class="model-row">
+              <div class="model-name">GPT-4o</div>
+              <div class="model-bar-wrap"><div class="model-bar" style="width:72%;background:linear-gradient(90deg,#f57c00,#ffb786)"></div></div>
+              <div class="model-tokens">204,480</div>
+              <div class="model-pct">72%</div>
+            </div>
+            <div class="model-row">
+              <div class="model-name">GPT-4o-mini</div>
+              <div class="model-bar-wrap"><div class="model-bar" style="width:18%;background:linear-gradient(90deg,#004a77,#98cbff)"></div></div>
+              <div class="model-tokens">51,120</div>
+              <div class="model-pct">18%</div>
+            </div>
+            <div class="model-row">
+              <div class="model-name">Embed small-3</div>
+              <div class="model-bar-wrap"><div class="model-bar" style="width:10%;background:linear-gradient(90deg,#166534,#4ade80)"></div></div>
+              <div class="model-tokens">28,400</div>
+              <div class="model-pct">10%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session log -->
+        <div>
+          <div class="section-title">Session Log</div>
+          <div class="session-log">
+            <div class="log-hdr">
+              <span>Time</span>
+              <span>Model</span>
+              <span>Input</span>
+              <span>Output</span>
+              <span>Query</span>
+              <span>Cost</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">14:22:08</span>
+              <span class="log-model">gpt-4o</span>
+              <span class="log-in">1,847</span>
+              <span class="log-out">312</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)">Summarize Q3 growth drivers with numeric citations</span>
+              <span class="log-cost">$0.022</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">14:18:44</span>
+              <span class="log-model">gpt-4o</span>
+              <span class="log-in">2,103</span>
+              <span class="log-out">488</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)">Analyze neural network architecture patterns</span>
+              <span class="log-cost">$0.031</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">14:11:22</span>
+              <span class="log-model">gpt-4o-mini</span>
+              <span class="log-in">890</span>
+              <span class="log-out">156</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)">Extract system log anomalies from logs_05.txt</span>
+              <span class="log-cost">$0.002</span>
+            </div>
+            <div class="log-row">
+              <span class="log-time">13:55:11</span>
+              <span class="log-model">embed-3-small</span>
+              <span class="log-in">12,400</span>
+              <span class="log-out">—</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)">Batch embedding: neural_network_arch.md</span>
+              <span class="log-cost">$0.001</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ─── Page switching ───
+  function switchPage(id, navEl) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    navEl.classList.add('active');
+    // close context panel
+    document.querySelector('.ctx-panel').classList.remove('open');
+  }
+
+  // ─── Chat functionality ───
+  function handleChatKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const feed = document.getElementById('chatFeed');
+
+  // User message
+  const userRow = document.createElement('div');
+  userRow.className = 'msg-row user';
+  userRow.innerHTML = `
+    <div class="msg-avatar user">Y</div>
+    <div class="msg-body">
+      <div class="msg-meta">YOU · NOW</div>
+      <div class="msg-bubble">${escHtml(text)}</div>
+    </div>`;
+  feed.appendChild(userRow);
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  // Typing indicator
+  const typingRow = document.createElement('div');
+  typingRow.className = 'msg-row';
+  typingRow.innerHTML = `
+    <div class="msg-avatar ai">⬡</div>
+    <div class="msg-body">
+      <div class="msg-bubble"><div class="typing"><span></span><span></span><span></span></div></div>
+    </div>`;
+  feed.appendChild(typingRow);
+  feed.scrollTop = feed.scrollHeight;
+
+  try {
+    const res = await fetch("http://localhost:3000/query", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ query: text })
+    });
+
+    const data = await res.json();
+
+    typingRow.remove();
+
+    // AI response
+    const aiRow = document.createElement('div');
+    aiRow.className = 'msg-row';
+    aiRow.innerHTML = `
+      <div class="msg-avatar ai">⬡</div>
+      <div class="msg-body">
+        <div class="msg-meta">RAG SYSTEM · NOW</div>
+        <div class="msg-bubble">${escHtml(data.answer)}</div>
+        <div class="sources-strip">
+          ${data.sources.map((s, i) => `
+            <div class="source-tag" onclick="showChunk('${s.text.replace(/'/g, "\\'")}')">
+              <div class="dot"></div>
+              CH-${i + 1}
+            </div>`).join("")}
+          <div class="source-tag">
+            <div class="dot"></div>
+            ${data.time} ms
+          </div>
+        </div>
+      </div>`;
+    
+    feed.appendChild(aiRow);
+    feed.scrollTop = feed.scrollHeight;
+    
+    // Update context panel with real retrieved chunks
+    const ctxPanel = document.querySelector(".chunk-list");
+    if (ctxPanel) {
+      ctxPanel.innerHTML = data.sources.map((s, i) => `
+        <div class="chunk-item">
+          <div class="chunk-id">CH-${i + 1}</div>
+          <div>${s.text.slice(0, 80)}...</div>
+        </div>
+      `).join("");
+    }
+
+  } catch (err) {
+    typingRow.remove();
+    console.error(err);
+  }
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showChunk(text) {
+  alert(text);
+}
+
+  // ─── Documents page ───
+  const docs = [
+    {
+      id: 1,
+      name: 'q3_revenue_projections.pdf',
+      icon: '📄',
+      status: 'ready',
+      chunks: 61,
+      tokens: 12480,
+      size: '2.4 MB',
+      indexed: 'Apr 06 · 13:42',
+      similarity: 0.892,
+      preview: 'Comprehensive Q3 revenue projections including market analysis, growth forecasts, and strategic recommendations for enterprise expansion...'
+    },
+    {
+      id: 2,
+      name: 'neural_network_arch.md',
+      icon: '📝',
+      status: 'processing',
+      chunks: 0,
+      tokens: 0,
+      size: '340 KB',
+      indexed: 'Processing...',
+      similarity: null,
+      preview: 'Deep dive into transformer architecture patterns, attention mechanisms, and scaling laws for modern LLM deployments...'
+    },
+    {
+      id: 3,
+      name: 'system_logs_05.txt',
+      icon: '📋',
+      status: 'ready',
+      chunks: 48,
+      tokens: 5820,
+      size: '890 KB',
+      indexed: 'Apr 05 · 18:11',
+      similarity: 0.743,
+      preview: 'Server logs containing API call patterns, error traces, latency metrics and system health indicators...'
+    }
+  ];
+
+  let selectedDoc = docs[0];
+
+  function renderDocList() {
+    const list = document.getElementById('docList');
+    list.innerHTML = docs.map(doc => `
+      <div class="doc-item ${doc.id === selectedDoc.id ? 'selected' : ''}" onclick="selectDoc(${doc.id})">
+        <div class="doc-item-header">
+          <span class="doc-icon">${doc.icon}</span>
+          <span class="doc-name">${doc.name}</span>
+          <div class="doc-status">
+            <span class="status-pill ${doc.status}">${doc.status}</span>
+          </div>
+        </div>
+        <div class="doc-stats">
+          <span class="doc-stat">Chunks: <span>${doc.chunks || '—'}</span></span>
+          <span class="doc-stat">Tokens: <span>${doc.tokens ? (doc.tokens/1000).toFixed(1)+'k' : '—'}</span></span>
+          <span class="doc-stat">Size: <span>${doc.size}</span></span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function selectDoc(id) {
+    selectedDoc = docs.find(d => d.id === id);
+    renderDocList();
+    renderDocDetail();
+  }
+
+  function renderDocDetail() {
+    const detail = document.getElementById('docDetail');
+
+    if (selectedDoc.status === 'processing') {
+      detail.innerHTML = `
+        <div class="detail-hdr">
+          <h2>${selectedDoc.name}</h2>
+          <div class="detail-meta">
+            <span>Status: <span class="status-pill processing">Processing</span></span>
+          </div>
+        </div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;opacity:0.5">
+          <div style="font-size:32px">⟳</div>
+          <div style="font-family:var(--sans);font-size:14px;color:var(--text-2)">Chunking & embedding in progress...</div>
+        </div>`;
+      return;
+    }
+
+    // Fake embedding bars
+    const bars = Array.from({length: 40}, () => Math.floor(Math.random() * 90 + 10));
+
+    detail.innerHTML = `
+      <div class="detail-hdr">
+        <h2>${selectedDoc.name}</h2>
+        <div class="detail-meta">
+          <span>Indexed: ${selectedDoc.indexed}</span>
+          <span>Size: ${selectedDoc.size}</span>
+          ${selectedDoc.similarity ? `<span>Top similarity: ${selectedDoc.similarity}</span>` : ''}
+        </div>
+      </div>
+      <div class="detail-body">
+
+        <!-- Stats -->
+        <div class="detail-grid">
+          <div class="stat-card">
+            <div class="stat-card-label">CHUNKS</div>
+            <div class="stat-card-value amber">${selectedDoc.chunks}</div>
+            <div class="stat-card-sub">avg 204 tokens each</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">TOTAL TOKENS</div>
+            <div class="stat-card-value blue">${(selectedDoc.tokens/1000).toFixed(1)}k</div>
+            <div class="stat-card-sub">after chunking</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">EMBED DIM</div>
+            <div class="stat-card-value green">1536</div>
+            <div class="stat-card-sub">text-embedding-3-small</div>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div>
+          <div class="section-title">Document Preview</div>
+          <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;font-size:12px;color:var(--text-2);line-height:1.8;">
+            ${selectedDoc.preview}
+          </div>
+        </div>
+
+        <!-- Embedding viz -->
+        <div>
+          <div class="section-title">Embedding Distribution</div>
+          <div class="embed-viz">
+            <div style="font-size:10px;color:var(--text-3);margin-bottom:8px;">First 40 embedding dimensions — normalized magnitude</div>
+            <div class="embed-canvas">
+              ${bars.map(h => `<div class="embed-bar" style="height:${h}%"></div>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Chunk table -->
+        <div>
+          <div class="section-title">Chunk Index</div>
+          <div class="chunk-table">
+            <div class="chunk-table-hdr">
+              <span>#</span>
+              <span>TOKENS</span>
+              <span>PREVIEW</span>
+              <span>BM25</span>
+              <span>SIM</span>
+            </div>
+            ${Array.from({length: Math.min(selectedDoc.chunks, 8)}, (_, i) => {
+              const tokCount = Math.floor(Math.random() * 80 + 160);
+              const bm25 = (Math.random() * 0.4 + 0.6).toFixed(3);
+              const sim = (Math.random() * 0.2 + 0.75).toFixed(3);
+              return `<div class="chunk-table-row">
+                <span class="chunk-num">CH-${String(i).padStart(3,'0')}</span>
+                <span class="chunk-tokens">${tokCount}</span>
+                <span class="chunk-preview">Chunk ${i} content excerpt from document...</span>
+                <span>${bm25}</span>
+                <span class="chunk-score">${sim}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
+      </div>`;
+  }
+
+  // Init docs page
+  renderDocList();
+  renderDocDetail();
+  
+  // File upload handler
+  async function uploadFile(file) {
+    const formData = new FormData()
+    formData.append("file", file)
+    
+    try {
+      const res = await fetch("http://localhost:3000/upload", {
+        method: "POST",
+        body: formData
+      })
+      
+      const data = await res.json()
+      
+      alert(`Uploaded! ${data.chunks} chunks created.`)
+      
+      // Refresh document list after upload
+      renderDocList();
+      
+    } catch (err) {
+      console.error(err)
+      alert("Upload failed")
+    }
+  }
+  
+  // Hook up file input
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    const file = e.target.files[0]
+    if (file) uploadFile(file)
+  })
+  
+  // Re-render on page switch to docs
+  const origSwitch = window.switchPage;
+  window.switchPage = function(id, navEl) {
+    origSwitch(id, navEl);
+    if (id === 'docs') {
+      renderDocList();
+      renderDocDetail();
+    }
+  };
+
+</script>
+</body>
+</html>

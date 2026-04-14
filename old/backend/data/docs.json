@@ -1,0 +1,8 @@
+[
+  {
+    "text": "RAG stands for Retrieval Augmented Generation. It improves LLM responses using external knowledge."
+  },
+  {
+    "text": "RAG reduces hallucination by grounding answers in retrieved documents."
+  }
+]
